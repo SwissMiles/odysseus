@@ -511,6 +511,13 @@ def detect_system(host="", ssh_port="", platform="", fresh=False):
     _remote_port = ssh_port or None
     _remote_platform = platform or None
 
+    # Apple Silicon is macOS-only, but check it before the local Windows
+    # shortcut. That keeps tests and mocked probes independent of the host OS,
+    # and on real Windows this is a cheap platform-gated no-op.
+    apple_gpu_info = None
+    if not _remote_host or _remote_platform not in {"windows"}:
+        apple_gpu_info = _detect_apple_silicon()
+
     # Windows: single PowerShell command for all hardware info
     if _remote_platform == "windows" and _remote_host:
         result = _detect_windows()
@@ -530,7 +537,7 @@ def detect_system(host="", ssh_port="", platform="", fresh=False):
     # "unknown" CPU and no GPU on Windows (and os.sysconf doesn't even exist),
     # so detect locally via PowerShell/WMI instead. _detect_windows() runs the
     # same probe used for remote Windows, but _run() executes it locally.
-    if not _remote_host and os.name == "nt":
+    if not apple_gpu_info and not _remote_host and os.name == "nt":
         result = _detect_windows()
         if result:
             _cache_by_host[cache_key] = (now, result)
@@ -551,7 +558,7 @@ def detect_system(host="", ssh_port="", platform="", fresh=False):
     cpu_cores = _get_cpu_count()
     cpu_name = _get_cpu_name()
 
-    gpu_info = _detect_apple_silicon() or _detect_nvidia() or _detect_amd()
+    gpu_info = apple_gpu_info or _detect_nvidia() or _detect_amd()
 
     if gpu_info:
         result = {

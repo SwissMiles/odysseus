@@ -112,7 +112,12 @@ def _local_tooling_path_export(executable: str) -> str:
     macOS, where the `pip --user` self-heal also misses (`pip` isn't a command,
     only `pip3`/`python3 -m pip`). Local runs only; meaningless over SSH.
     """
-    bin_dir = os.path.dirname(os.path.abspath(executable))
+    if executable.startswith("/"):
+        # This line is emitted into bash/tmux runners. On Windows,
+        # os.path.abspath("/opt/...") would incorrectly add the current drive.
+        bin_dir = os.path.dirname(executable)
+    else:
+        bin_dir = os.path.dirname(os.path.abspath(executable))
     # Escape for a double-quoted context: $PATH must still expand, but spaces
     # and shell metacharacters in the path must be preserved literally.
     esc = (
